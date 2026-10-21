@@ -1,0 +1,37 @@
+#pragma once
+#include <Arduino.h>
+
+// ================= Surum =================
+#define FIRMWARE_SURUM "0.2"
+
+// ================= Calisma modu =================
+// true: sensorler yerine sahte veri kullanilir (parcalar gelene kadar)
+constexpr bool SIMULASYON_MODU = true;
+
+// ================= Analog girisler =================
+// Sadece ADC1 pinleri (32-39) kullaniyoruz: Wi-Fi acikken ADC2 calismaz.
+constexpr uint8_t PIN_MQ7      = 34;
+constexpr uint8_t PIN_MQ2      = 35;
+constexpr uint8_t PIN_NTC      = 32;
+constexpr uint8_t PIN_SU       = 33;
+constexpr uint8_t PIN_PIL      = 36; // VP - 2. siparis
+constexpr uint8_t PIN_PELTIER  = 39; // VN - 2. siparis
+
+// ================= Dijital girisler =================
+constexpr uint8_t PIN_BUTON    = 4;
+constexpr uint8_t PIN_KAPI     = 27; // 2. siparis (manyetik kapi sensoru)
+
+// ================= Cikislar =================
+constexpr uint8_t PIN_MQ7_ISITICI = 18; // BC337 uzerinden PWM
+constexpr uint8_t PIN_BUZZER      = 19; // BC337 uzerinden
+constexpr uint8_t PIN_ROLE_FAN    = 16; // role 0V ile tetiklenir
+constexpr uint8_t PIN_ROLE_VANA   = 17;
+constexpr uint8_t PIN_LED_YESIL   = 21;
+constexpr uint8_t PIN_LED_SARI    = 22;
+constexpr uint8_t PIN_LED_KIRMIZI = 23;
+constexpr uint8_t PIN_SES_DAC     = 25; // PAM8403 girisi
+
+// ================= Zamanlama =================
+constexpr uint32_t SENSOR_OKUMA_MS = 1000;   // her saniye olc
+constexpr uint32_t MQ7_YUKSEK_MS   = 60000;  // 60 sn 5V isitma
+constexpr uint32_t MQ7_DUSUK_MS    = 90000;  // 90 sn 1.4V olcum
