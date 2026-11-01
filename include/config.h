@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // ================= Surum =================
-#define FIRMWARE_SURUM "0.3"
+#define FIRMWARE_SURUM "0.4"
 
 // ================= Calisma modu =================
 // true: sensorler yerine sahte veri kullanilir (parcalar gelene kadar)
@@ -30,8 +30,14 @@ constexpr uint8_t PIN_LED_YESIL   = 21;
 constexpr uint8_t PIN_LED_SARI    = 22;
 constexpr uint8_t PIN_LED_KIRMIZI = 23;
 constexpr uint8_t PIN_SES_DAC     = 25; // PAM8403 girisi
+constexpr uint8_t PIN_DAHILI_LED  = 2;  // kartin uzerindeki mavi LED
 
 // ================= Zamanlama =================
 constexpr uint32_t SENSOR_OKUMA_MS = 1000;   // her saniye olc
 constexpr uint32_t MQ7_YUKSEK_MS   = 60000;  // 60 sn 5V isitma
 constexpr uint32_t MQ7_DUSUK_MS    = 90000;  // 90 sn 1.4V olcum
+
+// ================= Alarm =================
+// Alarm seviyesi dusmek icin deger, esigin %90'inin altina inmeli.
+// Boylece esik civarinda dalgalanan deger alarmi surekli acip kapatmaz.
+constexpr float HISTEREZIS = 0.90f;
