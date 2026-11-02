@@ -4,24 +4,30 @@
 #include "sensor_verisi.h"
 #include "simulasyon.h"
 #include "alarm.h"
+#include "firin.h"
 
 const Profil* aktifProfil = &profilGetir(VARSAYILAN_PROFIL);
 SensorVerisi veri;
 AlarmDurumu  durum;
+Teshis       teshis = Teshis::YOK;
 
 void veriYazdir(const SensorVerisi& v, const AlarmDurumu& d) {
-  Serial.printf("CO: %6.1f ppm | Yanici: %5.1f %%LEL | Baca: %5.1f C | Su: %s => %-7s %s\n",
-                v.coPpm, v.yaniciLel, v.bacaC,
-                v.suVar ? "VAR" : "yok",
+  Serial.printf("CO: %6.1f | Yanici: %5.1f | Baca: %5.1f C (%+6.1f C/dk) | Firin: %-9s => %-7s %s\n",
+                v.coPpm, v.yaniciLel, v.bacaC, Firin::egim(),
+                Firin::durumAdi(Firin::durum()),
                 Alarm::seviyeAdi(d.seviye), Alarm::turAdi(d.tur));
 }
 
-void degisiklikYazdir(const AlarmDurumu& d) {
-  Serial.printf("\n*** ALARM: %s - %s | Fan: %s | Vana: %s | Siren: %s ***\n\n",
+void alarmYazdir(const AlarmDurumu& d, Teshis t) {
+  Serial.printf("\n*** ALARM: %s - %s | Fan: %s | Vana: %s | Siren: %s ***\n",
                 Alarm::seviyeAdi(d.seviye), Alarm::turAdi(d.tur),
-                d.tepki.fan       ? "ACIK"    : "kapali",
+                d.tepki.fan       ? "ACIK"      : "kapali",
                 d.tepki.vanaKapat ? "KAPATILDI" : "acik",
-                d.tepki.siren     ? "CALIYOR" : "sessiz");
+                d.tepki.siren     ? "CALIYOR"   : "sessiz");
+  if (t != Teshis::YOK) {
+    Serial.printf("*** TESHIS: %s ***\n", Firin::teshisMetni(t));
+  }
+  Serial.println();
 }
 
 // Kartin uzerindeki LED alarm seviyesini gosterir:
@@ -76,11 +82,23 @@ void loop() {
     }
     // Gercek sensor okuma, parcalar gelince buraya eklenecek
 
-    AlarmDurumu yeni = Alarm::degerlendir(veri, *aktifProfil);
-    if (yeni.seviye != durum.seviye || yeni.tur != durum.tur) {
-      degisiklikYazdir(yeni);
+    // 1) Firinin durumu (baca sicakligindan)
+    FirinDurumu oncekiFirin = Firin::durum();
+    Firin::guncelle(veri.bacaC);
+    if (Firin::durum() != oncekiFirin) {
+      Serial.printf("\n>>> Firin durumu: %s -> %s\n\n",
+                    Firin::durumAdi(oncekiFirin), Firin::durumAdi(Firin::durum()));
     }
-    durum = yeni;
+
+    // 2) Alarm seviyesi ve gaz turu, 3) nedeni (teshis)
+    AlarmDurumu yeni       = Alarm::degerlendir(veri, *aktifProfil);
+    Teshis      yeniTeshis = Firin::teshisKoy(yeni);
+
+    if (yeni.seviye != durum.seviye || yeni.tur != durum.tur || yeniTeshis != teshis) {
+      alarmYazdir(yeni, yeniTeshis);
+    }
+    durum  = yeni;
+    teshis = yeniTeshis;
     veriYazdir(veri, durum);
   }
 

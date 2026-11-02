@@ -9,15 +9,15 @@ namespace {
   };
 
   // Sira, Senaryo enum'undaki sirayla AYNI olmali
-  const Hedef HEDEFLER[] = {
+    const Hedef HEDEFLER[] = {
     { "Firin kapali",       2,   0,  25, false, false },
-    { "Firin yakiliyor",   15,   2, 120, false, false },
-    { "Normal calisma",     5,   0, 180, false, false },
-    { "Baca tikanikligi", 120,   1,  90, false, false }, // baca soguk, CO yuksek
+    { "Firin yakiliyor",   15,   2, 100, false, false },
+    { "Normal calisma",     5,   0, 130, false, false },
+    { "Baca tikanikligi", 120,   1,  70, false, false }, // baca soguk, CO yuksek
     { "Dogalgaz kacagi",    3,  45,  25, false, false }, // sadece MQ-2 yukselir
     { "Yangin / duman",   150,  30, 260, false, false }, // ikisi birden yukselir
-    { "Su sizintisi",       5,   0, 180, true,  false },
-    { "Kapi acik",          5,   0, 180, false, true  },
+    { "Su sizintisi",       5,   0, 130, true,  false },
+    { "Kapi acik",          5,   0, 130, false, true  },
   };
 
   constexpr float YAKLASMA_HIZI = 0.08f; // her okumada farkin %8'i kapanir

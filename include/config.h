@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // ================= Surum =================
-#define FIRMWARE_SURUM "0.4"
+#define FIRMWARE_SURUM "0.5"
 
 // ================= Calisma modu =================
 // true: sensorler yerine sahte veri kullanilir (parcalar gelene kadar)
@@ -41,3 +41,10 @@ constexpr uint32_t MQ7_DUSUK_MS    = 90000;  // 90 sn 1.4V olcum
 // Alarm seviyesi dusmek icin deger, esigin %90'inin altina inmeli.
 // Boylece esik civarinda dalgalanan deger alarmi surekli acip kapatmaz.
 constexpr float HISTEREZIS = 0.90f;
+
+// ================= Firin durum makinesi =================
+constexpr float   FIRIN_CALISIYOR_C = 50;   // baca bunun ustundeyse firin yaniyor
+constexpr float   EGIM_YUKSELIS     = 5;    // C/dk ustu: isiniyor
+constexpr float   EGIM_DUSUS        = -5;   // C/dk alti: soguyor
+constexpr float   EGIM_SABIT        = 3;    // |egim| bunun altindaysa sicaklik sabit
+constexpr uint8_t EGIM_PENCERE_SN   = 30;   // egim son 30 saniyeye bakilarak hesaplanir
