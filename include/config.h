@@ -2,11 +2,13 @@
 #include <Arduino.h>
 
 // ================= Surum =================
-#define FIRMWARE_SURUM "0.5"
+#define FIRMWARE_SURUM "0.8"
 
 // ================= Calisma modu =================
 // true: sensorler yerine sahte veri kullanilir (parcalar gelene kadar)
 constexpr bool SIMULASYON_MODU = true;
+// true: simulasyon acikken bile baca sicakligi GERCEK NTC'den okunur
+constexpr bool GERCEK_NTC = true;
 
 // ================= Analog girisler =================
 // Sadece ADC1 pinleri (32-39) kullaniyoruz: Wi-Fi acikken ADC2 calismaz.
@@ -48,3 +50,17 @@ constexpr float   EGIM_YUKSELIS     = 5;    // C/dk ustu: isiniyor
 constexpr float   EGIM_DUSUS        = -5;   // C/dk alti: soguyor
 constexpr float   EGIM_SABIT        = 3;    // |egim| bunun altindaysa sicaklik sabit
 constexpr uint8_t EGIM_PENCERE_SN   = 30;   // egim son 30 saniyeye bakilarak hesaplanir
+
+// ================= Buton =================
+constexpr uint32_t BUTON_DEBOUNCE_MS = 50;  // temas sicramasini yok saymak icin
+
+// ================= Siren (buzzer) =================
+constexpr uint32_t SIREN_SUSTURMA_MS = 60000;  // butonla susturulunca 60 sn sessiz
+
+// ================= NTC (baca sicakligi) =================
+// Devre: 3V3 -> seri direnc -> (GPIO32) -> NTC -> GND
+constexpr float NTC_SERI_DIRENC = 10000.0f;   // 10K (gercek bacada 4.7K daha uygun)
+constexpr float NTC_R25         = 100000.0f;  // 25 C'deki direnci: 100K
+constexpr float NTC_BETA        = 3950.0f;    // B degeri
+constexpr float NTC_VCC_MV      = 3300.0f;    // besleme: 3.3 V
+constexpr uint8_t NTC_ORNEK     = 16;         // gurultuye karsi 16 olcumun ortalamasi

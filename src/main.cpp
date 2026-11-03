@@ -5,6 +5,9 @@
 #include "simulasyon.h"
 #include "alarm.h"
 #include "firin.h"
+#include "gosterge.h"
+#include "siren.h"
+#include "sensorler.h"
 
 const Profil* aktifProfil = &profilGetir(VARSAYILAN_PROFIL);
 SensorVerisi veri;
@@ -30,37 +33,39 @@ void alarmYazdir(const AlarmDurumu& d, Teshis t) {
   Serial.println();
 }
 
-// Kartin uzerindeki LED alarm seviyesini gosterir:
-// NORMAL sonuk, DIKKAT yavas, TEHLIKE hizli, ACIL cok hizli yanip soner
-void ledGuncelle(AlarmSeviyesi s) {
+// Butona yeni basildiysa true doner (bir basis = bir kez true).
+// Buton GPIO ile GND arasinda; basilinca pin LOW olur.
+bool butonBasildi() {
+  static bool oncekiKararli = HIGH;
+  static bool sonOkunan     = HIGH;
   static unsigned long sonDegisim = 0;
-  static bool yanik = false;
 
-  unsigned long aralik;
-  switch (s) {
-    case AlarmSeviyesi::DIKKAT:  aralik = 1000; break;
-    case AlarmSeviyesi::TEHLIKE: aralik = 250;  break;
-    case AlarmSeviyesi::ACIL:    aralik = 80;   break;
-    default:
-      digitalWrite(PIN_DAHILI_LED, LOW);
-      yanik = false;
-      return;
-  }
-  if (millis() - sonDegisim >= aralik) {
+  bool okunan = digitalRead(PIN_BUTON);
+  if (okunan != sonOkunan) {          // temas sicriyor olabilir, zamani baslat
+    sonOkunan  = okunan;
     sonDegisim = millis();
-    yanik = !yanik;
-    digitalWrite(PIN_DAHILI_LED, yanik ? HIGH : LOW);
   }
+  if (millis() - sonDegisim >= BUTON_DEBOUNCE_MS && okunan != oncekiKararli) {
+    oncekiKararli = okunan;
+    return okunan == LOW;             // sadece basma anini say, birakmayi degil
+  }
+  return false;
 }
 
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  pinMode(PIN_DAHILI_LED, OUTPUT);
+  pinMode(PIN_BUTON, INPUT_PULLUP);
+  Gosterge::baslat();
+  Siren::baslat();
+  Sensorler::baslat();
 
   Serial.printf("\nFirin Guvenlik Sistemi v%s\n", FIRMWARE_SURUM);
   Serial.printf("Mod: %s | Profil: %s\n",
                 SIMULASYON_MODU ? "SIMULASYON" : "GERCEK SENSOR", aktifProfil->ad);
+  if (GERCEK_NTC) {
+    Serial.println("Baca sicakligi: GERCEK NTC (diger degerler simulasyon)");
+  }
 
   if (SIMULASYON_MODU) {
     Simulasyon::baslat();
@@ -73,6 +78,19 @@ void loop() {
     Simulasyon::komutKontrol();
   }
 
+  // Buton: siren caliyorsa susturur; calmiyorsa (simulasyonda) sonraki senaryo
+  if (butonBasildi()) {
+    if (Siren::caliyor()) {
+      Siren::sustur(durum.seviye);
+      Serial.println("\n[Buton] Siren 60 sn susturuldu (alarm devam ediyor)\n");
+    } else if (SIMULASYON_MODU) {
+      Serial.println("\n[Buton] Sonraki senaryo");
+      uint8_t sonraki = (static_cast<uint8_t>(Simulasyon::aktifSenaryo()) + 1)
+                        % static_cast<uint8_t>(Senaryo::ADET);
+      Simulasyon::senaryoSec(static_cast<Senaryo>(sonraki));
+    }
+  }
+
   static unsigned long sonOkuma = 0;
   if (millis() - sonOkuma >= SENSOR_OKUMA_MS) {
     sonOkuma = millis();
@@ -80,7 +98,20 @@ void loop() {
     if (SIMULASYON_MODU) {
       veri = Simulasyon::oku();
     }
-    // Gercek sensor okuma, parcalar gelince buraya eklenecek
+
+    // Gercek NTC: simulasyonun baca sicakligini gercek olcumle degistir
+    if (GERCEK_NTC) {
+      float sicaklik;
+      if (Sensorler::bacaSicakligiOku(sicaklik)) {
+        veri.bacaC = sicaklik;
+      } else {
+        static unsigned long sonUyari = 0;
+        if (millis() - sonUyari >= 10000) {   // 10 sn'de bir uyar, ekrani doldurma
+          sonUyari = millis();
+          Serial.println("[UYARI] NTC okunamiyor: baglantiyi kontrol edin");
+        }
+      }
+    }
 
     // 1) Firinin durumu (baca sicakligindan)
     FirinDurumu oncekiFirin = Firin::durum();
@@ -102,5 +133,6 @@ void loop() {
     veriYazdir(veri, durum);
   }
 
-  ledGuncelle(durum.seviye);  // her dongude cagrilir, beklemeden calisir
+  Gosterge::guncelle(durum.seviye);  // her dongude cagrilir, beklemeden calisir
+  Siren::guncelle(durum);
 }
