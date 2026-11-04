@@ -8,6 +8,7 @@
 #include "gosterge.h"
 #include "siren.h"
 #include "sensorler.h"
+#include "roleler.h"
 
 const Profil* aktifProfil = &profilGetir(VARSAYILAN_PROFIL);
 SensorVerisi veri;
@@ -24,8 +25,8 @@ void veriYazdir(const SensorVerisi& v, const AlarmDurumu& d) {
 void alarmYazdir(const AlarmDurumu& d, Teshis t) {
   Serial.printf("\n*** ALARM: %s - %s | Fan: %s | Vana: %s | Siren: %s ***\n",
                 Alarm::seviyeAdi(d.seviye), Alarm::turAdi(d.tur),
-                d.tepki.fan       ? "ACIK"      : "kapali",
-                d.tepki.vanaKapat ? "KAPATILDI" : "acik",
+                d.tepki.fan             ? "ACIK"      : "kapali",
+                Roleler::vanaKapali()   ? "KAPALI"    : "acik",
                 d.tepki.siren     ? "CALIYOR"   : "sessiz");
   if (t != Teshis::YOK) {
     Serial.printf("*** TESHIS: %s ***\n", Firin::teshisMetni(t));
@@ -33,29 +34,45 @@ void alarmYazdir(const AlarmDurumu& d, Teshis t) {
   Serial.println();
 }
 
-// Butona yeni basildiysa true doner (bir basis = bir kez true).
+enum class ButonOlayi { YOK, KISA, UZUN };
+
+// Butonu okur: kisa basip birakmak = KISA, 3 sn basili tutmak = UZUN.
 // Buton GPIO ile GND arasinda; basilinca pin LOW olur.
-bool butonBasildi() {
-  static bool oncekiKararli = HIGH;
-  static bool sonOkunan     = HIGH;
+ButonOlayi butonOku() {
+  static bool kararli = HIGH;          // titresimden arindirilmis durum
+  static bool sonOkunan = HIGH;
   static unsigned long sonDegisim = 0;
+  static unsigned long basmaAni = 0;
+  static bool uzunBildirildi = false;
 
   bool okunan = digitalRead(PIN_BUTON);
-  if (okunan != sonOkunan) {          // temas sicriyor olabilir, zamani baslat
-    sonOkunan  = okunan;
+  if (okunan != sonOkunan) {           // temas sicriyor olabilir, zamani baslat
+    sonOkunan = okunan;
     sonDegisim = millis();
   }
-  if (millis() - sonDegisim >= BUTON_DEBOUNCE_MS && okunan != oncekiKararli) {
-    oncekiKararli = okunan;
-    return okunan == LOW;             // sadece basma anini say, birakmayi degil
+  if (millis() - sonDegisim < BUTON_DEBOUNCE_MS) return ButonOlayi::YOK;
+
+  if (okunan != kararli) {
+    kararli = okunan;
+    if (kararli == LOW) {              // yeni basildi
+      basmaAni = millis();
+      uzunBildirildi = false;
+    } else if (!uzunBildirildi) {      // birakildi, uzun degildi
+      return ButonOlayi::KISA;
+    }
   }
-  return false;
+  if (kararli == LOW && !uzunBildirildi && millis() - basmaAni >= BUTON_UZUN_BASMA_MS) {
+    uzunBildirildi = true;             // basili tutarken bir kez UZUN
+    return ButonOlayi::UZUN;
+  }
+  return ButonOlayi::YOK;
 }
 
 void setup() {
   Serial.begin(115200);
   delay(1000);
   pinMode(PIN_BUTON, INPUT_PULLUP);
+  Roleler::baslat();
   Gosterge::baslat();
   Siren::baslat();
   Sensorler::baslat();
@@ -78,8 +95,11 @@ void loop() {
     Simulasyon::komutKontrol();
   }
 
-  // Buton: siren caliyorsa susturur; calmiyorsa (simulasyonda) sonraki senaryo
-  if (butonBasildi()) {
+  // Buton:
+  //   KISA: siren caliyorsa susturur; calmiyorsa (simulasyonda) sonraki senaryo
+  //   UZUN (3 sn): kapali vanayi acar (gaz yoksa)
+  ButonOlayi olay = butonOku();
+  if (olay == ButonOlayi::KISA) {
     if (Siren::caliyor()) {
       Siren::sustur(durum.seviye);
       Serial.println("\n[Buton] Siren 60 sn susturuldu (alarm devam ediyor)\n");
@@ -88,6 +108,14 @@ void loop() {
       uint8_t sonraki = (static_cast<uint8_t>(Simulasyon::aktifSenaryo()) + 1)
                         % static_cast<uint8_t>(Senaryo::ADET);
       Simulasyon::senaryoSec(static_cast<Senaryo>(sonraki));
+    }
+  } else if (olay == ButonOlayi::UZUN) {
+    if (!Roleler::vanaKapali()) {
+      Serial.println("\n[Buton] Vana zaten acik\n");
+    } else if (Roleler::vanaAc(durum.tepki.vanaKapat)) {
+      Serial.println("\n[Buton] Vana elle ACILDI\n");
+    } else {
+      Serial.println("\n[Buton] Gaz hala var, vana ACILMADI\n");
     }
   }
 
@@ -124,10 +152,17 @@ void loop() {
     // 2) Alarm seviyesi ve gaz turu, 3) nedeni (teshis)
     AlarmDurumu yeni       = Alarm::degerlendir(veri, *aktifProfil);
     Teshis      yeniTeshis = Firin::teshisKoy(yeni);
+    Roleler::guncelle(yeni.tepki);   // fan ve vana rolelerini ayarla
 
     if (yeni.seviye != durum.seviye || yeni.tur != durum.tur || yeniTeshis != teshis) {
       alarmYazdir(yeni, yeniTeshis);
     }
+    // Alarm bitti ama vana kilitli kaldiysa kullaniciya bir kez hatirlat
+    if (yeni.seviye == AlarmSeviyesi::NORMAL && durum.seviye != AlarmSeviyesi::NORMAL
+        && Roleler::vanaKapali()) {
+      Serial.println("[Vana] Alarm bitti ama vana KAPALI kaldi. Acmak icin butona 3 sn basin.\n");
+    }
+
     durum  = yeni;
     teshis = yeniTeshis;
     veriYazdir(veri, durum);

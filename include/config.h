@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // ================= Surum =================
-#define FIRMWARE_SURUM "0.8"
+#define FIRMWARE_SURUM "0.9"
 
 // ================= Calisma modu =================
 // true: sensorler yerine sahte veri kullanilir (parcalar gelene kadar)
@@ -64,3 +64,10 @@ constexpr float NTC_R25         = 100000.0f;  // 25 C'deki direnci: 100K
 constexpr float NTC_BETA        = 3950.0f;    // B degeri
 constexpr float NTC_VCC_MV      = 3300.0f;    // besleme: 3.3 V
 constexpr uint8_t NTC_ORNEK     = 16;         // gurultuye karsi 16 olcumun ortalamasi
+
+// ================= Roleler (fan ve vana) =================
+// Role karti 0 V (LOW) ile tetiklenir: LOW = role cekili, HIGH = birakik
+constexpr uint8_t  ROLE_CEKILI = LOW;
+constexpr uint8_t  ROLE_BIRAKIK = HIGH;
+// Kapanan vana ancak butona bu kadar uzun basilinca (ve gaz yoksa) acilir
+constexpr uint32_t BUTON_UZUN_BASMA_MS = 3000;
