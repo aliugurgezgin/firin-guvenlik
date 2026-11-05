@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // ================= Surum =================
-#define FIRMWARE_SURUM "0.9"
+#define FIRMWARE_SURUM "0.10"
 
 // ================= Calisma modu =================
 // true: sensorler yerine sahte veri kullanilir (parcalar gelene kadar)

@@ -9,6 +9,7 @@
 #include "siren.h"
 #include "sensorler.h"
 #include "roleler.h"
+#include "ses.h"
 
 const Profil* aktifProfil = &profilGetir(VARSAYILAN_PROFIL);
 SensorVerisi veri;
@@ -75,6 +76,7 @@ void setup() {
   Roleler::baslat();
   Gosterge::baslat();
   Siren::baslat();
+  Ses::baslat();
   Sensorler::baslat();
 
   Serial.printf("\nFirin Guvenlik Sistemi v%s\n", FIRMWARE_SURUM);
@@ -170,4 +172,5 @@ void loop() {
 
   Gosterge::guncelle(durum.seviye);  // her dongude cagrilir, beklemeden calisir
   Siren::guncelle(durum);
+    Ses::guncelle(durum.seviye, Siren::caliyor());
 }
