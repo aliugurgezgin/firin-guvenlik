@@ -10,6 +10,8 @@
 #include "sensorler.h"
 #include "roleler.h"
 #include "ses.h"
+#include "gaz.h"
+#include "web.h"
 
 const Profil* aktifProfil = &profilGetir(VARSAYILAN_PROFIL);
 SensorVerisi veri;
@@ -33,6 +35,23 @@ void alarmYazdir(const AlarmDurumu& d, Teshis t) {
     Serial.printf("*** TESHIS: %s ***\n", Firin::teshisMetni(t));
   }
   Serial.println();
+}
+
+// Gaz sensorlerinin ham degerlerini yazar (5 saniyede bir)
+void gazYazdir() {
+  if (Gaz::isiniyor()) {
+    Serial.printf("[GAZ] ISINIYOR (%lu sn kaldi)\n", Gaz::isinmaKalanSn());
+  }
+  Serial.printf("[MQ-2] ADC: %4.0f mV | Rs: %6.1f kOhm\n",
+                Gaz::mq2mV(), Gaz::mq2Rs() / 1000.0f);
+  Serial.printf("[MQ-7] Faz: %s (%lu sn kaldi) | ",
+                Gaz::mq7Faz(), Gaz::mq7FazKalanSn());
+  if (Gaz::mq7Hazir()) {
+    Serial.printf("Son olcum ADC: %4.0f mV | Rs: %6.1f kOhm\n",
+                  Gaz::mq7mV(), Gaz::mq7Rs() / 1000.0f);
+  } else {
+    Serial.println("Ilk olcum bekleniyor");
+  }
 }
 
 enum class ButonOlayi { YOK, KISA, UZUN };
@@ -78,6 +97,8 @@ void setup() {
   Siren::baslat();
   Ses::baslat();
   Sensorler::baslat();
+  Gaz::baslat();
+  Web::baslat(&veri, &durum, &teshis);
 
   Serial.printf("\nFirin Guvenlik Sistemi v%s\n", FIRMWARE_SURUM);
   Serial.printf("Mod: %s | Profil: %s\n",
@@ -96,6 +117,12 @@ void loop() {
   if (SIMULASYON_MODU) {
     Simulasyon::komutKontrol();
   }
+
+  // MQ-2 okumasi ve MQ-7 isitma dongusu (beklemeden calisir)
+  Gaz::guncelle();
+  
+  // Telefondan gelen istekleri cevapla
+  Web::guncelle();
 
   // Buton:
   //   KISA: siren caliyorsa susturur; calmiyorsa (simulasyonda) sonraki senaryo
@@ -170,7 +197,14 @@ void loop() {
     veriYazdir(veri, durum);
   }
 
+  // Gaz sensorlerinin ham degerleri: 5 saniyede bir
+  static unsigned long sonGazYazdirma = 0;
+  if (millis() - sonGazYazdirma >= 5000) {
+    sonGazYazdirma = millis();
+    gazYazdir();
+  }
+
   Gosterge::guncelle(durum.seviye);  // her dongude cagrilir, beklemeden calisir
   Siren::guncelle(durum);
-    Ses::guncelle(durum.seviye, Siren::caliyor());
+  Ses::guncelle(durum.seviye, Siren::caliyor());
 }

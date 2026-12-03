@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // ================= Surum =================
-#define FIRMWARE_SURUM "0.10"
+#define FIRMWARE_SURUM "0.13"
 
 // ================= Calisma modu =================
 // true: sensorler yerine sahte veri kullanilir (parcalar gelene kadar)
@@ -71,3 +71,13 @@ constexpr uint8_t  ROLE_CEKILI = LOW;
 constexpr uint8_t  ROLE_BIRAKIK = HIGH;
 // Kapanan vana ancak butona bu kadar uzun basilinca (ve gaz yoksa) acilir
 constexpr uint32_t BUTON_UZUN_BASMA_MS = 3000;
+
+// ================= MQ gaz sensorleri =================
+// Devre: 5V -> sensor (A..B) -> 10K -> (ADC) -> 20K -> GND
+// Toplam yuk direnci 30K. ADC, sensor cikisinin 2/3'unu gorur (en fazla ~3.3 V).
+constexpr float    MQ_YUK_DIRENCI   = 30000.0f;  // 10K + 20K
+constexpr float    MQ_BOLUCU_CARPAN = 1.5f;      // ADC mV x 1.5 = sensor cikisi
+constexpr float    MQ_VCC_MV        = 5000.0f;
+constexpr uint8_t  MQ7_DUSUK_PWM    = 20;        // 255'te 20 = ~1.4 V etkin isitma
+constexpr uint32_t MQ_ISINMA_MS     = 180000;    // acilista 3 dk isinma
+constexpr uint8_t  MQ_ORNEK         = 16;        // 16 olcumun ortalamasi
