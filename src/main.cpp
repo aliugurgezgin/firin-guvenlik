@@ -12,6 +12,7 @@
 #include "ses.h"
 #include "gaz.h"
 #include "web.h"
+#include "kapi_su.h"
 
 const Profil* aktifProfil = &profilGetir(VARSAYILAN_PROFIL);
 SensorVerisi veri;
@@ -52,6 +53,14 @@ void gazYazdir() {
   } else {
     Serial.println("Ilk olcum bekleniyor");
   }
+}
+
+// Kapi ve su sensorlerinin durumu (5 saniyede bir)
+void kapiSuYazdir() {
+  Serial.printf("[KAPI] %s | [SU] %4u mV -> %s\n",
+                KapiSu::kapiAcik() ? "ACIK  " : "KAPALI",
+                (unsigned)KapiSu::suMv(),
+                KapiSu::suVar() ? "VAR" : "YOK");
 }
 
 enum class ButonOlayi { YOK, KISA, UZUN };
@@ -97,6 +106,7 @@ void setup() {
   Siren::baslat();
   Ses::baslat();
   Sensorler::baslat();
+  KapiSu::baslat();
   Gaz::baslat();
   Web::baslat(&veri, &durum, &teshis);
 
@@ -106,6 +116,8 @@ void setup() {
   if (GERCEK_NTC) {
     Serial.println("Baca sicakligi: GERCEK NTC (diger degerler simulasyon)");
   }
+  if (GERCEK_KAPI) Serial.println("Kapi: GERCEK sensor (GPIO27)");
+  if (GERCEK_SU)   Serial.println("Su: GERCEK sensor (GPIO33, besleme GPIO26)");
 
   if (SIMULASYON_MODU) {
     Simulasyon::baslat();
@@ -120,7 +132,10 @@ void loop() {
 
   // MQ-2 okumasi ve MQ-7 isitma dongusu (beklemeden calisir)
   Gaz::guncelle();
-  
+
+  // Kapi ve su sensorleri (beklemeden calisir)
+  KapiSu::guncelle();
+
   // Telefondan gelen istekleri cevapla
   Web::guncelle();
 
@@ -170,6 +185,10 @@ void loop() {
       }
     }
 
+    // Gercek kapi ve su sensorleri: simulasyonun degerlerini degistir
+    if (GERCEK_KAPI) veri.kapiAcik = KapiSu::kapiAcik();
+    if (GERCEK_SU)   veri.suVar    = KapiSu::suVar();
+
     // 1) Firinin durumu (baca sicakligindan)
     FirinDurumu oncekiFirin = Firin::durum();
     Firin::guncelle(veri.bacaC);
@@ -197,11 +216,12 @@ void loop() {
     veriYazdir(veri, durum);
   }
 
-  // Gaz sensorlerinin ham degerleri: 5 saniyede bir
+  // Gaz, kapi ve su sensorlerinin durumu: 5 saniyede bir
   static unsigned long sonGazYazdirma = 0;
   if (millis() - sonGazYazdirma >= 5000) {
     sonGazYazdirma = millis();
     gazYazdir();
+    kapiSuYazdir();
   }
 
   Gosterge::guncelle(durum.seviye);  // her dongude cagrilir, beklemeden calisir

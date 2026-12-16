@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // ================= Surum =================
-#define FIRMWARE_SURUM "0.13"
+#define FIRMWARE_SURUM "0.14"
 
 // ================= Calisma modu =================
 // true: sensorler yerine sahte veri kullanilir (parcalar gelene kadar)
@@ -81,3 +81,15 @@ constexpr float    MQ_VCC_MV        = 5000.0f;
 constexpr uint8_t  MQ7_DUSUK_PWM    = 20;        // 255'te 20 = ~1.4 V etkin isitma
 constexpr uint32_t MQ_ISINMA_MS     = 180000;    // acilista 3 dk isinma
 constexpr uint8_t  MQ_ORNEK         = 16;        // 16 olcumun ortalamasi
+
+// ---- Kapi ve su sensorleri ----
+constexpr bool GERCEK_KAPI = true;          // false: kapi simulasyondan gelir
+constexpr bool GERCEK_SU   = true;          // false: su simulasyondan gelir
+constexpr uint8_t  PIN_SU_BESLEME = 26;     // su sensorunun + ucu (sadece olcerken acilir)
+constexpr uint8_t  KAPI_KAPALI_SEVIYE = LOW;// NO reed + INPUT_PULLUP: miknatis yakin = LOW
+constexpr uint32_t KAPI_DEBOUNCE_MS = 200;
+constexpr uint32_t SU_OKUMA_MS  = 1000;     // su sensoru saniyede bir olculur
+constexpr uint32_t SU_OTURMA_MS = 20;       // besleme acildiktan sonra bekleme
+constexpr uint8_t  SU_ORNEK     = 8;
+constexpr uint16_t SU_ESIK_MV   = 400;      // bunun ustu: su var
+constexpr uint16_t SU_BIRAK_MV  = 200;      // bunun alti: su yok (histerezis)
