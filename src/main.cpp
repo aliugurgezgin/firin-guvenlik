@@ -13,6 +13,7 @@
 #include "gaz.h"
 #include "web.h"
 #include "kapi_su.h"
+#include "enerji.h"
 
 const Profil* aktifProfil = &profilGetir(VARSAYILAN_PROFIL);
 SensorVerisi veri;
@@ -63,6 +64,18 @@ void kapiSuYazdir() {
                 KapiSu::suVar() ? "VAR" : "YOK");
 }
 
+// Pil durumu (5 saniyede bir)
+void enerjiYazdir() {
+  if (Enerji::pilOlculuyor()) {
+    Serial.printf("[PIL] %.2f V | %%%u%s\n",
+                  Enerji::pilVoltaj(), Enerji::pilYuzde(),
+                  Enerji::pilZayif() ? " | ZAYIF" : "");
+  } else {
+    Serial.printf("[PIL] Olculemiyor (%.2f V): pil takili mi, olcum kablosu bagli mi?\n",
+                  Enerji::pilVoltaj());
+  }
+}
+
 enum class ButonOlayi { YOK, KISA, UZUN };
 
 // Butonu okur: kisa basip birakmak = KISA, 3 sn basili tutmak = UZUN.
@@ -107,6 +120,7 @@ void setup() {
   Ses::baslat();
   Sensorler::baslat();
   KapiSu::baslat();
+  Enerji::baslat();
   Gaz::baslat();
   Web::baslat(&veri, &durum, &teshis);
 
@@ -135,6 +149,9 @@ void loop() {
 
   // Kapi ve su sensorleri (beklemeden calisir)
   KapiSu::guncelle();
+
+  // Pil seviyesi (saniyede bir olcer)
+  Enerji::guncelle();
 
   // Telefondan gelen istekleri cevapla
   Web::guncelle();
@@ -222,6 +239,7 @@ void loop() {
     sonGazYazdirma = millis();
     gazYazdir();
     kapiSuYazdir();
+    enerjiYazdir();
   }
 
   Gosterge::guncelle(durum.seviye);  // her dongude cagrilir, beklemeden calisir

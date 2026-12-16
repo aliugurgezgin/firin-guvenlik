@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // ================= Surum =================
-#define FIRMWARE_SURUM "0.14"
+#define FIRMWARE_SURUM "0.15"
 
 // ================= Calisma modu =================
 // true: sensorler yerine sahte veri kullanilir (parcalar gelene kadar)
@@ -93,3 +93,11 @@ constexpr uint32_t SU_OTURMA_MS = 20;       // besleme acildiktan sonra bekleme
 constexpr uint8_t  SU_ORNEK     = 8;
 constexpr uint16_t SU_ESIK_MV   = 400;      // bunun ustu: su var
 constexpr uint16_t SU_BIRAK_MV  = 200;      // bunun alti: su yok (histerezis)
+
+// ---- Pil seviyesi (18650, 10k/10k bolucu -> GPIO36) ----
+constexpr float    PIL_BOLUCU_CARPAN = 2.0f;   // 10k + 10k: pil = olculen x 2
+constexpr uint8_t  PIL_ORNEK         = 16;
+constexpr uint32_t PIL_OKUMA_MS      = 1000;
+constexpr float    PIL_FILTRE        = 0.2f;   // 0..1, kucuk = daha yumusak
+constexpr float    PIL_YOK_V         = 2.5f;   // altinda: pil/olcum kablosu yok
+constexpr uint8_t  PIL_ZAYIF_YUZDE   = 20;
