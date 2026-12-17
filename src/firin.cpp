@@ -4,23 +4,36 @@
 namespace {
   FirinDurumu aktif = FirinDurumu::KAPALI;
 
+  // Egim hesabi icin gereken en az olcum sayisi (saniye).
+  // Daha azinda tek bir hatali olcum egimi cok buyuk gosterir (acilistaki -176 C/dk gibi).
+  constexpr uint8_t EGIM_MIN_ORNEK = 15;
+
   // Son EGIM_PENCERE_SN saniyenin sicakliklari (halka tampon)
   float   gecmis[EGIM_PENCERE_SN];
   uint8_t yazmaYeri = 0;
   uint8_t doluluk   = 0;
   float   sonEgim   = 0;
 
+  // Egim: penceredeki TUM olcumlere en uygun dogru (en kucuk kareler).
+  // Sadece ilk ve son olcume bakmaktan daha az gurultuye duyarli.
   void egimHesapla(float bacaC) {
     gecmis[yazmaYeri] = bacaC;
     yazmaYeri = (yazmaYeri + 1) % EGIM_PENCERE_SN;
     if (doluluk < EGIM_PENCERE_SN) doluluk++;
 
-    if (doluluk < 2) { sonEgim = 0; return; }
+    if (doluluk < EGIM_MIN_ORNEK) { sonEgim = 0; return; }
 
     // En eski olcum: tampon doluysa yazilacak yer, degilse 0. eleman
     uint8_t enEski = (doluluk == EGIM_PENCERE_SN) ? yazmaYeri : 0;
-    float fark = bacaC - gecmis[enEski];
-    sonEgim = fark / (doluluk - 1) * 60.0f;   // saniyelik farki dakikaya cevir
+    float sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (uint8_t i = 0; i < doluluk; i++) {
+      float x = i;                                         // saniye
+      float y = gecmis[(enEski + i) % EGIM_PENCERE_SN];    // sicaklik
+      sx += x; sy += y; sxx += x * x; sxy += x * y;
+    }
+    float n = doluluk;
+    float payda = n * sxx - sx * sx;
+    sonEgim = (payda > 0) ? (n * sxy - sx * sy) / payda * 60.0f : 0;  // C/sn -> C/dk
   }
 }
 
@@ -28,6 +41,8 @@ namespace Firin {
 
 void guncelle(float bacaC) {
   egimHesapla(bacaC);
+  if (doluluk < EGIM_MIN_ORNEK) return;   // acilista yeterli olcum yok: durumu degistirme
+
   float e = sonEgim;
   bool sabit = fabsf(e) < EGIM_SABIT;
   bool sicak = bacaC >= FIRIN_CALISIYOR_C;
