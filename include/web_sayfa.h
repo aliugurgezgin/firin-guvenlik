@@ -36,6 +36,8 @@ const char WEB_SAYFA[] = R"HTML(
   .butonlar { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   #baglanti { font-size:13px; color:var(--soluk); text-align:center; }
   .not { font-size:12px; color:var(--soluk); line-height:1.4; }
+  .pasif { color:var(--soluk); font-weight:400; }
+  .profiller { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
 </style>
 </head>
 <body>
@@ -62,12 +64,33 @@ const char WEB_SAYFA[] = R"HTML(
   </div>
 
   <div class="kart">
+    <div class="satir"><span>Kapı</span><span id="kapi">-</span></div>
+    <div class="satir"><span>Su sızıntısı</span><span id="su">-</span></div>
+  </div>
+
+  <div class="kart">
+    <div class="satir"><span>Elektrik (şebeke)</span><span id="sebeke">-</span></div>
+    <div class="satir"><span>Yedek pil</span><span id="pil">-</span></div>
+    <div class="satir"><span>İnternet / bildirim</span><span id="internet">-</span></div>
+  </div>
+
+  <div class="kart">
     <div class="satir"><span>MQ-2 ham değer</span><span id="mq2">-</span></div>
     <div class="satir"><span>MQ-7 ham değer</span><span id="mq7">-</span></div>
     <div class="satir"><span>Çalışma süresi</span><span id="sure">-</span></div>
   </div>
 
   <button class="ana" onclick="komut('/api/sustur')">Sireni sustur (60 sn)</button>
+
+  <div class="kart">
+    <div class="ust" style="margin-bottom:8px">Kullanım alanı (profil)</div>
+    <div class="profiller">
+      <button id="p0" onclick="profil(0)">Fabrika</button>
+      <button id="p1" onclick="profil(1)">Küçük işletme</button>
+      <button id="p2" onclick="profil(2)">Kazan dairesi</button>
+    </div>
+    <p class="not">Profil, alarm eşiklerini ve kullanılan sensörleri belirler. Seçim cihaz kapanıp açılınca da korunur.</p>
+  </div>
 
   <div class="kart">
     <div class="ust" style="margin-bottom:8px">Test modu · senaryo seç</div>
@@ -101,6 +124,7 @@ const TESHIS  = ["",
 const FIRIN   = ["KAPALI", "YAKILIYOR", "NORMAL", "SÖNÜYOR"];
 const SENARYO = ["Fırın kapalı", "Fırın yakılıyor", "Normal çalışma", "Baca tıkanıklığı",
                  "Doğalgaz kaçağı", "Yangın / duman", "Su sızıntısı", "Kapı açık"];
+const PROFIL  = ["Fabrika", "Küçük işletme", "Kazan dairesi"];
 function yaz(id, t) { document.getElementById(id).textContent = t; }
 function durumYaz(id, aktif, acikYazi, kapaliYazi) {
   const e = document.getElementById(id);
@@ -129,6 +153,23 @@ async function guncelle() {
     yaz("mq7", d.mq7 >= 0 ? d.mq7 + " mV" : "ölçüm bekleniyor");
     yaz("sure", Math.floor(d.sure / 60) + " dk " + (d.sure % 60) + " sn");
     yaz("senaryo", SENARYO[d.senaryo]);
+
+    // Kapi ve su (profil kullanmiyorsa soluk yazi)
+    if (d.kapiModulu) durumYaz("kapi", d.kapi, "AÇIK", "Kapalı");
+    else { yaz("kapi", "bu profilde yok"); document.getElementById("kapi").className = "pasif"; }
+    if (d.suSensoru) durumYaz("su", d.su, "VAR", "Yok");
+    else { yaz("su", "bu profilde yok"); document.getElementById("su").className = "pasif"; }
+
+    // Enerji ve internet
+    durumYaz("sebeke", !d.sebeke, "YOK · pilde", "Var");
+    if (d.pilVar) {
+      yaz("pil", "%" + d.pilYuzde + " · " + d.pilV.toFixed(2) + " V");
+      document.getElementById("pil").className = d.pilYuzde <= 20 ? "acik" : "kapali";
+    } else { yaz("pil", "ölçülemiyor"); document.getElementById("pil").className = "pasif"; }
+    durumYaz("internet", !d.internet, "Bağlı değil", "Bağlı");
+
+    // Aktif profil butonu
+    for (let i = 0; i < 3; i++) document.getElementById("p" + i).className = (i === d.profilNo) ? "ana" : "";
     yaz("baglanti", "Bağlı · v" + d.surum);
   } catch (e) {
     yaz("baglanti", "Bağlantı yok: ESP32'nin Wi-Fi ağına bağlı mısın?");
@@ -136,6 +177,9 @@ async function guncelle() {
 }
 function komut(adres) { fetch(adres).then(guncelle); }
 function senaryo(no) { komut("/api/senaryo?no=" + no); }
+function profil(no) {
+  if (confirm(PROFIL[no] + " profiline geçilsin mi? Alarm eşikleri değişecek.")) komut("/api/profil?no=" + no);
+}
 setInterval(guncelle, 1000);
 guncelle();
 </script>

@@ -8,6 +8,15 @@ namespace {
   float voltaj = 0.0f;
   bool ilkOkuma = true;
 
+  // Sebeke
+  float sebekeV = 0.0f;
+  bool sebeke = true;              // kararli durum
+  bool sebekeAday = true;          // olcumun gosterdigi durum
+  unsigned long adayZamani = 0;
+
+  bool zayifBildirildi = false;
+  Olay bekleyenOlay = Olay::YOK;
+
   // Li-ion bosalma egrisi (yaklasik, yuk altinda): voltaj -> yuzde
   struct Nokta { float v; uint8_t yuzde; };
   const Nokta EGRI[] = {
@@ -16,29 +25,56 @@ namespace {
   };
   const uint8_t EGRI_ADET = sizeof(EGRI) / sizeof(EGRI[0]);
 
-  float olc() {
+  float ortalamaV(uint8_t pin, uint8_t ornek) {
     uint32_t toplam = 0;
-    for (uint8_t i = 0; i < PIL_ORNEK; i++) toplam += analogReadMilliVolts(PIN_PIL);
-    return (toplam / (float)PIL_ORNEK) * PIL_BOLUCU_CARPAN / 1000.0f;
+    for (uint8_t i = 0; i < ornek; i++) toplam += analogReadMilliVolts(pin);
+    return (toplam / (float)ornek) / 1000.0f;
+  }
+
+  float pilOlc() { return ortalamaV(PIN_PIL, PIL_ORNEK) * PIL_BOLUCU_CARPAN; }
+
+  void sebekeGuncelle(unsigned long simdi) {
+    sebekeV = ortalamaV(PIN_SEBEKE, 8);
+    // Histerezis: arada kalan degerlerde eski karar korunur
+    if (sebekeV >= SEBEKE_VAR_V)      sebekeAday = true;
+    else if (sebekeV <= SEBEKE_YOK_V) sebekeAday = false;
+
+    if (sebekeAday == sebeke) { adayZamani = simdi; return; }
+    if (simdi - adayZamani >= SEBEKE_ONAY_MS) {
+      sebeke = sebekeAday;
+      bekleyenOlay = sebeke ? Olay::ELEKTRIK_GELDI : Olay::ELEKTRIK_KESILDI;
+      if (sebeke) zayifBildirildi = false;
+    }
   }
 }
 
 void baslat() {
-  voltaj = olc();
+  voltaj = pilOlc();
   ilkOkuma = false;
-  sonOkuma = millis();
+  sebekeV = ortalamaV(PIN_SEBEKE, 8);
+  sebeke = sebekeAday = (sebekeV >= SEBEKE_VAR_V);   // acilista olay uretme
+  adayZamani = sonOkuma = millis();
 }
 
 void guncelle() {
-  if (millis() - sonOkuma < PIL_OKUMA_MS) return;
-  sonOkuma = millis();
+  unsigned long simdi = millis();
+  if (simdi - sonOkuma < PIL_OKUMA_MS) return;
+  sonOkuma = simdi;
 
-  float yeni = olc();
+  float yeni = pilOlc();
   if (ilkOkuma || yeni < PIL_YOK_V || voltaj < PIL_YOK_V) {
     voltaj = yeni;                     // pil yeni takildi/cikarildi: filtreyi bekleme
     ilkOkuma = false;
   } else {
     voltaj += PIL_FILTRE * (yeni - voltaj);
+  }
+
+  sebekeGuncelle(simdi);
+
+  // Pildeyken pil zayifladiysa bir kez haber ver
+  if (!sebeke && pilZayif() && !zayifBildirildi && bekleyenOlay == Olay::YOK) {
+    zayifBildirildi = true;
+    bekleyenOlay = Olay::PIL_ZAYIF;
   }
 }
 
@@ -60,5 +96,14 @@ uint8_t pilYuzde() {
 }
 
 bool pilZayif() { return pilOlculuyor() && pilYuzde() <= PIL_ZAYIF_YUZDE; }
+
+bool sebekeVar()     { return sebeke; }
+float sebekeVoltaj() { return sebekeV; }
+
+Olay olayAl() {
+  Olay o = bekleyenOlay;
+  bekleyenOlay = Olay::YOK;
+  return o;
+}
 
 }

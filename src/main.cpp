@@ -14,6 +14,7 @@
 #include "web.h"
 #include "kapi_su.h"
 #include "enerji.h"
+#include "bildirim.h"
 
 const Profil* aktifProfil = &profilGetir(VARSAYILAN_PROFIL);
 SensorVerisi veri;
@@ -64,15 +65,43 @@ void kapiSuYazdir() {
                 KapiSu::suVar() ? "VAR" : "YOK");
 }
 
-// Pil durumu (5 saniyede bir)
+// Sebeke ve pil durumu (5 saniyede bir)
 void enerjiYazdir() {
+  Serial.printf("[ENERJI] Sebeke: %s (%.2f V) | ",
+                Enerji::sebekeVar() ? "VAR " : "YOK - PILDE", Enerji::sebekeVoltaj());
   if (Enerji::pilOlculuyor()) {
-    Serial.printf("[PIL] %.2f V | %%%u%s\n",
+    Serial.printf("Pil: %.2f V %%%u%s\n",
                   Enerji::pilVoltaj(), Enerji::pilYuzde(),
-                  Enerji::pilZayif() ? " | ZAYIF" : "");
+                  Enerji::pilZayif() ? " ZAYIF" : "");
   } else {
-    Serial.printf("[PIL] Olculemiyor (%.2f V): pil takili mi, olcum kablosu bagli mi?\n",
-                  Enerji::pilVoltaj());
+    Serial.printf("Pil: olculemiyor (%.2f V)\n", Enerji::pilVoltaj());
+  }
+}
+
+// Elektrik kesilince/gelince ve pil zayiflayinca: Serial + telefona bildirim
+void enerjiOlayiIsle() {
+  char metin[128];
+  switch (Enerji::olayAl()) {
+    case Enerji::Olay::ELEKTRIK_KESILDI:
+      Serial.println("\n[ENERJI] ELEKTRIK KESILDI - sistem pilde calisiyor\n");
+      snprintf(metin, sizeof(metin), "Sistem pilde çalışmaya devam ediyor.\nPil: %%%u (%.2f V)",
+               Enerji::pilYuzde(), Enerji::pilVoltaj());
+      Bildirim::gonder("Elektrik kesildi", metin, 4, "electric_plug");
+      break;
+    case Enerji::Olay::ELEKTRIK_GELDI:
+      Serial.println("\n[ENERJI] Elektrik geri geldi\n");
+      snprintf(metin, sizeof(metin), "Sistem yeniden şebekeden çalışıyor, pil şarj oluyor.\nPil: %%%u",
+               Enerji::pilYuzde());
+      Bildirim::gonder("Elektrik geri geldi", metin, 3, "white_check_mark");
+      break;
+    case Enerji::Olay::PIL_ZAYIF:
+      Serial.println("\n[ENERJI] PIL ZAYIF - elektrik hala yok\n");
+      snprintf(metin, sizeof(metin), "Elektrik hâlâ yok. Pil: %%%u (%.2f V)\nSistem yakında kapanabilir.",
+               Enerji::pilYuzde(), Enerji::pilVoltaj());
+      Bildirim::gonder("Pil zayıf", metin, 5, "battery");
+      break;
+    default:
+      break;
   }
 }
 
@@ -123,6 +152,7 @@ void setup() {
   Enerji::baslat();
   Gaz::baslat();
   Web::baslat(&veri, &durum, &teshis);
+  Bildirim::baslat();   // Web'den sonra: kendi agi acik kalir + hotspot'a baglanir
 
   Serial.printf("\nFirin Guvenlik Sistemi v%s\n", FIRMWARE_SURUM);
   Serial.printf("Mod: %s | Profil: %s\n",
@@ -150,11 +180,15 @@ void loop() {
   // Kapi ve su sensorleri (beklemeden calisir)
   KapiSu::guncelle();
 
-  // Pil seviyesi (saniyede bir olcer)
+  // Pil seviyesi ve sebeke (saniyede bir olcer); olay varsa bildir
   Enerji::guncelle();
+  enerjiOlayiIsle();
 
   // Telefondan gelen istekleri cevapla
   Web::guncelle();
+
+  // Hotspot baglantisini izle (bildirimler ayri gorevde gonderilir)
+  Bildirim::guncelle();
 
   // Buton:
   //   KISA: siren caliyorsa susturur; calmiyorsa (simulasyonda) sonraki senaryo
@@ -228,6 +262,10 @@ void loop() {
       Serial.println("[Vana] Alarm bitti ama vana KAPALI kaldi. Acmak icin butona 3 sn basin.\n");
     }
 
+    // Telefona bildirim (gerekirse; beklemeden kuyruga ekler)
+    Bildirim::alarmKontrol(yeni, veri, aktifProfil->ad,
+                           yeniTeshis != Teshis::YOK ? Firin::teshisMetni(yeniTeshis) : nullptr);
+
     durum  = yeni;
     teshis = yeniTeshis;
     veriYazdir(veri, durum);
@@ -245,4 +283,4 @@ void loop() {
   Gosterge::guncelle(durum.seviye);  // her dongude cagrilir, beklemeden calisir
   Siren::guncelle(durum);
   Ses::guncelle(durum.seviye, Siren::caliyor());
-}
+} 
