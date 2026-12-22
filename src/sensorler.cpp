@@ -18,8 +18,8 @@ bool bacaSicakligiOku(float& sicaklikC) {
 
   // 2) Baglanti kontrolu
   //    NTC yoksa pin 3.3 V'a cekilir; kisa devrede 0 V'a yakin olur.
-  if (mV > NTC_VCC_MV - 50 || mV < 20) {
-    return false;
+  if (mV > 3140 || mV < 20) {
+      return false;
   }
 
   // 3) Gerilim bolucuden NTC direncini bul

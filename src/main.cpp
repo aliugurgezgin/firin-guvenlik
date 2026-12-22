@@ -15,6 +15,7 @@
 #include "kapi_su.h"
 #include "enerji.h"
 #include "bildirim.h"
+#include "rozet.h"
 
 const Profil* aktifProfil = &profilGetir(VARSAYILAN_PROFIL);
 SensorVerisi veri;
@@ -153,6 +154,7 @@ void setup() {
   Gaz::baslat();
   Web::baslat(&veri, &durum, &teshis);
   Bildirim::baslat();   // Web'den sonra: kendi agi acik kalir + hotspot'a baglanir
+  Rozet::baslat();      // Wi-Fi acildiktan sonra: calisan rozetine yayin
 
   Serial.printf("\nFirin Guvenlik Sistemi v%s\n", FIRMWARE_SURUM);
   Serial.printf("Mod: %s | Profil: %s\n",
@@ -280,7 +282,8 @@ void loop() {
     enerjiYazdir();
   }
 
+  Rozet::guncelle(durum.seviye);     // rozete alarm seviyesini yayinla
   Gosterge::guncelle(durum.seviye);  // her dongude cagrilir, beklemeden calisir
   Siren::guncelle(durum);
   Ses::guncelle(durum.seviye, Siren::caliyor());
-} 
+}
