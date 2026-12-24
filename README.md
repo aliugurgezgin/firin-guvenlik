@@ -4,6 +4,16 @@ ESP32 tabanlı, fabrika, küçük işletme ve kazan daireleri için **gaz, duman
 
 > İskenderun Teknik Üniversitesi, Bilgisayar Programcılığı bitirme projesi · Geliştirme sürüyor (firmware v0.10)
 
+## 📷 Fotoğraflar
+
+| Kutunun dışı | Kutunun içi |
+|:---:|:---:|
+| <img src="docs/img/kutu-on.jpg" alt="Fotoblok kutunun ön görünümü, havalandırma delikleri ve LED'ler" width="400"> | <img src="docs/img/kutu-ic.jpg" alt="Çatısı açık kutu: üst bölmede gaz sensörleri, ana bölmede ESP32, hoparlör ve bağlantılar" width="260"> |
+| **Web paneli** | **MQ-2 ve MQ-7 sensörleri** |
+| <img src="docs/img/web-panel.jpg" alt="Telefonda açılan web paneli" width="260"> | <img src="docs/img/mq-sensorler.jpg" alt="Kabloları lehimlenmiş MQ-2 ve MQ-7 gaz sensörleri" width="260"> |
+
+> Paneldeki gaz değerleri simülasyondur, sensör kalibrasyonu henüz yapılmadı. Görüntü alınırken NTC takılı olmadığı için baca sıcaklığı da gerçek bir ölçüm değildir.
+
 ## ✨ Ne yapıyor?
 
 - **Gazları ayırt eder:** MQ-7 (karbonmonoksit) ve MQ-2 (yanıcı gaz/duman) birlikte okunur. Hangisi yükseldiğine göre tehlikenin türü belirlenir: CO, yanıcı gaz, duman/yangın, aşırı sıcaklık, su sızıntısı.
